@@ -1,0 +1,9 @@
+.venv/
+backup/
+build/
+firmware/sdkconfig
+firmware/sdkconfig.old
+__pycache__/
+receiver/sdkconfig
+receiver/sdkconfig.old
+webhorus/

@@ -1,0 +1,6 @@
+esptool
+pylibiio==0.23.1  # must match the installed libiio 0.23 DLL
+numpy
+scipy
+matplotlib
+pyserial
