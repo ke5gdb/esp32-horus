@@ -91,11 +91,10 @@ jobs:
           zip -qr "esp32-horus-$TAG.zip" esp32-horus
           gh release create "$TAG" "esp32-horus-$TAG.zip" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
 
-  # GitHub Pages sites are public, also for a private repository. Off until the
-  # repository variable PUBLISH_PAGES is set to true.
+  # Only from this repository: forks would need GitHub Pages set up first.
   pages:
     name: Publish the web flasher
-    if: vars.PUBLISH_PAGES == 'true' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    if: github.repository == 'ke5gdb/esp32-horus' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: web
     runs-on: ubuntu-latest
     timeout-minutes: 10

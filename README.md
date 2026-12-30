@@ -54,12 +54,12 @@ The code is in `firmware/main/pps.c` (measuring), `drift.c` (curve and tracking)
 
 ## Flash and configure from the browser
 
-Needs Chrome or Edge on a computer; the page talks to the board over USB.
+Open **https://ke5gdb.github.io/esp32-horus/** in Chrome or Edge on a computer. The page
+talks to the board over USB and always has the latest build from `main`.
 
-1. On GitHub, open **Actions**, the latest **Build** run, and download **web-flasher**.
-   Tagged versions also have it as a zip under **Releases**.
-2. Unzip it and run `python -m http.server 8000 --bind 127.0.0.1` in that folder.
-3. Open http://localhost:8000.
+To use it without internet, download **web-flasher** from the latest **Build** run under
+**Actions**, unzip it, run `python -m http.server 8000 --bind 127.0.0.1` in that folder and
+open http://localhost:8000.
 
 Flashing keeps the callsigns, frequencies and other settings unless you choose to erase
 everything. If the board does not connect, hold BOOT, press and release RST, and let go of BOOT.
@@ -68,11 +68,7 @@ everything. If the board does not connect, hold BOOT, press and release RST, and
 
 `.github/workflows/build.yml` builds both programs with ESP-IDF 5.5.7 on every push to `main`
 and every pull request, tests the setup page and packs it with the firmware. Pushing a tag
-such as `v1.0` also creates a release.
-
-It can publish the page with GitHub Pages too: set Pages to deploy from GitHub Actions and
-add the repository variable `PUBLISH_PAGES` = `true`. **The site is public even if the
-repository is private.**
+such as `v1.0` also creates a release. Builds of `main` are published on GitHub Pages.
 
 ## Build it yourself
 
