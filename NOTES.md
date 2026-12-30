@@ -138,7 +138,8 @@ low levels above. Same cable and 60 dB of attenuation assumed.
 
 - PPS on IO10 is timed by MCPWM capture at 160 MHz (6.25 ns). The crystal error is the
   slope over the last 16 s of pulses (`firmware/main/pps.c`).
-- The correction is worked out once before each packet and never changes during one.
+- The correction was worked out once before each packet and never changed during one
+  (since 2026-12-23 it also follows during packets, see "Live correction" below).
   It is held when PPS drops out, and saved to flash when it moves by over 0.5 ppm.
 - The C5 crystal is about +1.7 to +2.0 ppm (4 kHz at 2305). The signal looked 48 kHz
   high on the Pluto, so the Pluto itself was about 19 ppm off. Confirmed and corrected, see below.
