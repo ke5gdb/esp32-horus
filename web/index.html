@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>esp32-horus setup</title>
+<link rel="icon" href="data:,">
+<style>
+:root { color-scheme: light dark; --line: light-dark(#ccd3da, #3a434d); --soft: light-dark(#f3f5f7, #1d2329);
+  --text: light-dark(#1b2329, #e4e9ed); --muted: light-dark(#56616b, #9ba7b2); --accent: light-dark(#0b62a8, #6cb6f2);
+  --on-accent: light-dark(#fff, #10181f); --bad: light-dark(#b3261e, #ff9a92); --warn: light-dark(#fff3d6, #3b2f12); }
+* { box-sizing: border-box; }
+body { margin: 0 auto; max-width: 820px; padding: 24px 16px 48px; font: 16px/1.5 system-ui, sans-serif;
+  color: var(--text); background: light-dark(#fff, #14191e); }
+h1 { font-size: 1.6rem; margin: 0; } h2 { font-size: 1.2rem; margin: 0 0 12px; }
+section { border: 1px solid var(--line); border-radius: 8px; padding: 20px; margin-top: 20px; }
+fieldset { border: 1px solid var(--line); border-radius: 6px; margin: 0; padding: 12px 16px 16px; min-width: 0; }
+.bands { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin: 16px 0; }
+label { display: block; margin-top: 10px; } label.check { display: flex; gap: 8px; align-items: baseline; }
+input:not([type=checkbox]), select { width: 100%; padding: 8px; font: inherit; color: inherit; background: var(--soft);
+  border: 1px solid var(--line); border-radius: 5px; }
+button { font: inherit; padding: 8px 16px; border-radius: 5px; border: 1px solid var(--accent); background: none;
+  color: var(--accent); cursor: pointer; }
+button.main { background: var(--accent); color: var(--on-accent); }
+button:disabled { opacity: .5; cursor: default; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+.note { color: var(--muted); font-size: .9rem; margin: 4px 0 0; }
+.warning { background: var(--warn); border-radius: 6px; padding: 12px 16px; margin: 16px 0 0; }
+.message { min-height: 1.5em; margin: 12px 0 0; } .message.bad { color: var(--bad); }
+progress { width: 100%; margin-top: 12px; accent-color: var(--accent); }
+dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin: 16px 0 0; }
+dt { color: var(--muted); font-size: .85rem; } dd { margin: 0; font-variant-numeric: tabular-nums; }
+pre { height: 220px; overflow: auto; margin: 0; padding: 12px; background: var(--soft); border-radius: 6px;
+  font-size: .8rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+form.console { display: flex; gap: 10px; margin-top: 10px; } form.console input { flex: 1; min-width: 0; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1>esp32-horus setup</h1>
+  <p class="note">Install and set up the Horus Binary v3 tracker over USB. <span id="version"></span></p>
+</header>
+<p class="warning" id="unsupported" hidden>This page needs Web Serial: use Chrome or Edge on a computer,
+  over https or on localhost.</p>
+<p class="warning"><strong>The tracker transmits as soon as it has power</strong>, also right after flashing.
+  Connect an antenna or attenuators first, and check that you may transmit on the frequencies you set.</p>
+
+<section aria-labelledby="flash-title">
+  <h2 id="flash-title">Flash firmware</h2>
+  <label for="image">Firmware</label>
+  <select id="image"></select>
+  <p class="note" id="image-note"></p>
+  <label class="check"><input type="checkbox" id="erase"> <span>Erase everything first. Settings return to
+    4FSKTEST; without this they are kept.</span></label>
+  <label class="check" id="load-row"><input type="checkbox" id="load-ok"> <span>An antenna or attenuators are connected.</span></label>
+  <div class="row"><button class="main" id="flash">Flash</button></div>
+  <progress id="progress" max="1" value="0" hidden aria-label="Flashing"></progress>
+  <p class="message" id="flash-message" role="status"></p>
+</section>
+
+<section aria-labelledby="config-title">
+  <h2 id="config-title">Configure tracker</h2>
+  <button class="main" id="connect">Connect</button>
+  <p class="message" id="config-message" role="status"></p>
+  <form id="settings" hidden>
+    <div class="bands" id="bands"></div>
+    <label for="pip">Pip length, ms</label>
+    <input id="pip" type="number" min="0" max="200" step="1" required>
+    <p class="note">A short carrier on each band every second between packets. 20 to 200, or 0 for none.</p>
+    <div class="row">
+      <button class="main" id="save">Save to tracker</button>
+      <button type="button" id="reload">Discard changes</button>
+      <button type="button" id="defaults">Fill in defaults</button>
+    </div>
+    <dl id="status"></dl>
+  </form>
+</section>
+
+<section aria-labelledby="log-title">
+  <h2 id="log-title">Log</h2>
+  <pre id="log" tabindex="0" aria-label="Serial output"></pre>
+  <form class="console" id="console"><input id="command" aria-label="Console command" autocomplete="off"
+    placeholder="Console command, for example: help" disabled><button id="send" disabled>Send</button></form>
+  <p class="note">The log can show your position. Everything stays in this browser.</p>
+</section>
+<p class="note">Firmware is GPL-2.0 (tracker) and GPL-3.0-or-later (receiver). <a id="source" hidden>Source code of this build</a></p>
+
+<template id="band">
+  <fieldset><legend></legend>
+    <label class="check"><input type="checkbox" class="enabled"> Transmit in this slot</label>
+    <label>Callsign <input class="callsign" maxlength="15" autocomplete="off" spellcheck="false" required></label>
+    <label>Dial frequency, MHz (USB) <input class="mhz" inputmode="decimal" autocomplete="off" required></label>
+    <p class="note tone"></p>
+    <label>Attenuation <input class="attenuation" type="number" step="1" required></label>
+    <p class="note">0.25 dB steps; lower is stronger. <span class="usual"></span></p>
+  </fieldset>
+</template>
+<script type="module" src="app.js"></script>
+</body>
+</html>

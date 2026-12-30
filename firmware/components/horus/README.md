@@ -8,3 +8,8 @@ Local changes in `horus_packet_v3.c`, marked `esp32-horus`; reapply after an upd
 
 - the "cal" field carries three values of our own instead of the DFM-17's four;
 - the callsign and sequence number come from the caller, for one of each per band.
+
+The format itself comes from Project Horus; its definition is maintained in
+[horusdemodlib](https://github.com/projecthorus/horusdemodlib/tree/master/horusbinaryv3).
+`HorusBinaryV3.asn1` here is RS41ng's variant for asn1scc, which lacks ASN.1 extensions.
+Origins of each file are in the main README.

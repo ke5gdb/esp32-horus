@@ -1,0 +1,117 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+
+jobs:
+  firmware:
+    name: Build ${{ matrix.project }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    container: espressif/idf:v5.5.7
+    strategy:
+      matrix:
+        project: [firmware, receiver]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0  # tags, for the version number
+      - name: Build
+        shell: bash
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          . "$IDF_PATH/export.sh"
+          idf.py -C ${{ matrix.project }} -B build/${{ matrix.project }} build
+      - uses: actions/upload-artifact@v7
+        with:
+          name: build-${{ matrix.project }}
+          if-no-files-found: error
+          retention-days: 14
+          path: |
+            build/${{ matrix.project }}/flasher_args.json
+            build/${{ matrix.project }}/*.bin
+            build/${{ matrix.project }}/*.elf
+            build/${{ matrix.project }}/bootloader/bootloader.bin
+            build/${{ matrix.project }}/partition_table/partition-table.bin
+
+  web:
+    name: Web flasher
+    needs: firmware
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Test
+        run: node --test web/test/*.test.js
+      - uses: actions/download-artifact@v8
+        with:
+          path: artifacts
+      - name: Put page and firmware together
+        run: python3 web/pack.py site artifacts/build-firmware artifacts/build-receiver
+      - uses: actions/upload-artifact@v7
+        with:
+          name: web-flasher
+          path: site
+          if-no-files-found: error
+
+  release:
+    name: Release
+    if: github.ref_type == 'tag'
+    needs: web
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: web-flasher
+          path: esp32-horus
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          zip -qr "esp32-horus-$TAG.zip" esp32-horus
+          gh release create "$TAG" "esp32-horus-$TAG.zip" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
+
+  # GitHub Pages sites are public, also for a private repository. Off until the
+  # repository variable PUBLISH_PAGES is set to true.
+  pages:
+    name: Publish the web flasher
+    if: vars.PUBLISH_PAGES == 'true' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: web
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: web-flasher
+          path: site
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v5

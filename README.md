@@ -11,12 +11,13 @@ tone 1 kHz above).
 
 **It transmits as soon as it has power.** Keep an antenna or attenuators connected, and
 check that you may transmit on these frequencies. The default callsign is 4FSKTEST; set
-your own with `slot` on the serial console.
+your own on the setup page below, or with `slot` on the serial console.
 
 | Folder | Contents |
 |---|---|
 | `firmware/` | the tracker |
 | `receiver/` | experimental receiver on a second ESP32-C5 |
+| `web/` | setup page: flash and configure from the browser |
 | `tools/` | Python scripts for measuring and decoding, mostly with a PlutoSDR |
 | `NOTES.md` | wiring, measurements, known problems |
 
@@ -51,7 +52,29 @@ Each packet reports the correction:
 Hz = ppb x frequency in GHz: 436 ppb is 1005 Hz at 2305 MHz and 2512 Hz at 5762 MHz.
 The code is in `firmware/main/pps.c` (measuring), `drift.c` (curve and tracking) and `main.c`.
 
-## Build
+## Flash and configure from the browser
+
+Needs Chrome or Edge on a computer; the page talks to the board over USB.
+
+1. On GitHub, open **Actions**, the latest **Build** run, and download **web-flasher**.
+   Tagged versions also have it as a zip under **Releases**.
+2. Unzip it and run `python -m http.server 8000 --bind 127.0.0.1` in that folder.
+3. Open http://localhost:8000.
+
+Flashing keeps the callsigns, frequencies and other settings unless you choose to erase
+everything. If the board does not connect, hold BOOT, press and release RST, and let go of BOOT.
+
+## GitHub builds
+
+`.github/workflows/build.yml` builds both programs with ESP-IDF 5.5.7 on every push to `main`
+and every pull request, tests the setup page and packs it with the firmware. Pushing a tag
+such as `v1.0` also creates a release.
+
+It can publish the page with GitHub Pages too: set Pages to deploy from GitHub Actions and
+add the repository variable `PUBLISH_PAGES` = `true`. **The site is public even if the
+repository is private.**
+
+## Build it yourself
 
 ESP-IDF 5.5, from PowerShell (it exits silently from Git Bash):
 
@@ -60,8 +83,31 @@ ESP-IDF 5.5, from PowerShell (it exits silently from Git Bash):
 Tools: `pip install -r tools/requirements.txt`. Decoding also needs a Python with
 horusdemodlib; see `--decoder-python` in `tools/horus_rx.py`.
 
-## Licences
+## Licences and credits
 
-`firmware/` contains the Horus v3 encoder from RS41ng and is under GPL-2.0
-(`firmware/LICENSE.md`). `receiver/` builds on ESP-SDR and is under GPL-3.0-or-later
-(`receiver/LICENSE`). They are separate programs.
+**Horus Binary v3** is a [Project Horus](https://github.com/projecthorus) format. Its
+definition and documentation are part of
+[horusdemodlib](https://github.com/projecthorus/horusdemodlib/tree/master/horusbinaryv3)
+(LGPL-2.1), which also decodes it. It was first drafted in
+[xssfox/horusbinaryv3](https://github.com/xssfox/horusbinaryv3).
+
+**The encoder** in `firmware/components/horus/rs41ng/` was copied from
+[RS41ng](https://github.com/mikaelnousiainen/RS41ng) (GPL-2.0), which had put it together from:
+
+| Part | Origin |
+|---|---|
+| `asn1/HorusBinaryV3.*` | the horusdemodlib definition, adapted for and compiled with [asn1scc](https://github.com/esa/asn1scc) by @xssfox with Project Horus |
+| `asn1/asn1crt*` | asn1scc runtime, by ESA |
+| `horus_l2.*` (error correction, interleaving, scrambling) | David Rowe; horusdemodlib has a later version |
+| `horus_packet_v3.*` | written for RS41ng; credits Mark VK5QI, Michaela @xssfox and Andrew KE5GDB |
+
+Local changes are listed in `firmware/components/horus/README.md`.
+
+| Folder | Licence |
+|---|---|
+| `firmware/` | GPL-2.0, from RS41ng (`firmware/LICENSE.md`) |
+| `receiver/` | GPL-3.0-or-later, builds on ESP-SDR (`receiver/LICENSE`) |
+| `web/vendor/esptool-js/` | Apache-2.0, by Espressif |
+
+The tracker and the receiver are separate programs. Both are linked with ESP-IDF
+(Apache-2.0) and Espressif's precompiled radio libraries.
