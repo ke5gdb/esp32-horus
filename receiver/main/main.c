@@ -18,9 +18,12 @@
 #include "esp_cpu.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
+#include "esp_private/periph_ctrl.h"
+#include "esp_system.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "hal/usb_serial_jtag_ll.h"
 #include "nvs_flash.h"
 #include "stream.h"
 
@@ -197,8 +200,25 @@ static void handle(char *line)
     }
 }
 
+// After power-up, the boot messages written before the PC had set up the port stay stuck in
+// the USB block, and no reply gets out. Clear it and connect again. After a reset through
+// USB the connection works, and cutting it would close the port the PC has open.
+static void usb_reconnect(void)
+{
+    if (esp_reset_reason() == ESP_RST_USB) {
+        return;
+    }
+    usb_serial_jtag_ll_phy_enable_pad(false);
+    vTaskDelay(pdMS_TO_TICKS(200));  // long enough for the PC to notice
+    PERIPH_RCC_ATOMIC() {
+        usb_serial_jtag_ll_reset_register();
+    }
+    usb_serial_jtag_ll_phy_enable_pad(true);
+}
+
 void app_main(void)
 {
+    usb_reconnect();
     esp_log_level_set("*", ESP_LOG_NONE);  // the port also carries data
     ESP_ERROR_CHECK(nvs_flash_init());
     usb_serial_jtag_driver_config_t usb = {.tx_buffer_size = 16384, .rx_buffer_size = 512};

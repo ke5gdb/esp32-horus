@@ -334,3 +334,29 @@ source, run `npx vite build` first.
   always rounding down on the chip. In WebHorus that is dial + 1 kHz, the lowest tone. Fixed in
   `stream.c` (under 1 dB now, both bands); the page also removes any slow offset. Left: a weak
   line 240 Hz below the centre at 5762 MHz, 5 to 9 dB over the noise in 10 Hz.
+
+### Receiver silent after power-up, SNR display, Mac zip, 2026-12-27
+
+- After power-up (not after a reset through USB) the receiver got commands but its replies never
+  got out: a packet stayed stuck in the USB block. `usb_reconnect()` in `receiver/main/main.c` now
+  clears it and connects again. Tested with 5 full watchdog resets (`esptool --after
+  watchdog_reset`): 5 of 5 answer, before 0 of 7. Not tested by pulling the plug.
+  The page also restarts a receiver that gives no answer at all.
+- `web/src/js/snr.js`: SNR from tone power against the noise of quiet moments, in 3 kHz, ESP32 mode
+  only. The 2026-12-23 recordings read 60 dB. The decoder's own figure is the second line; it stops
+  near 28 dB and falls with drift. With automatic gain or a transmitter that never pauses, strong
+  signals read low (30 dB shows as 28.7).
+- `localhost` no longer selects Wenet mode in this copy.
+- Zip for a Mac: `npx vite build` in `webhorus/web`, then
+  `.venv\Scripts\python.exe tools\make_mac_zip.py D:\webhorus-esp32-mac.zip`. Start script and
+  instructions are in `tools/webhorus-mac/`. Not run on a Mac yet.
+
+### Second receiver, 2026-12-27
+
+- Seeed XIAO ESP32-C5: chip revision 1.2, 8 MB external flash, base MAC 10:BD:A3:F7:4E:C0, was COM23.
+  The first receiver is D0:CF:13:E5:37:4C (COM19). Same firmware image.
+- Its factory flash (Seeed test program, all 8 MB) is in `backup/esp32c5_rx2_original_flash.bin`.
+- Bench: no damaged or lost frames, 83 % listening, answers after 3 of 3 full resets. No tracker
+  signal received yet, ppm not measured, phase between captures not checked on this chip revision.
+- It hears short bursts at high gain, see the quiet level and burst timing before blaming the board:
+  100 ms windows against 102.4 ms Wi-Fi beacons look like a slow swing of the noise.
